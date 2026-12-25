@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>RGB Oyun Klavyesi</title>
+<style>
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: none;
+    margin: 0;
+    padding: 0;
+  }
+  body {
+    background: #0a0b10;
+    color: #fff;
+    font-family: system-ui, -apple-system, sans-serif;
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  /* Ust Kontrol Cubugu */
+  .topbar {
+    height: 46px;
+    background: #121521;
+    border-bottom: 2px solid #00f0ff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .status {
+    font-size: 13px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 20px;
+    background: #2a1820;
+    color: #ff5c8a;
+    border: 1px solid #ff5c8a;
+    white-space: nowrap;
+  }
+  .status.ok {
+    background: #0f2d22;
+    color: #00ff9d;
+    border-color: #00ff9d;
+  }
+  .nav-btns { display: flex; gap: 6px; }
+  .btn {
+    background: #1c2235;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .btn.active {
+    background: #00f0ff;
+    color: #0a0b10;
+    border-color: #00f0ff;
+  }
+  .btn.bt {
+    background: #2563eb;
+    border-color: #3b82f6;
+    color: #fff;
+  }
+
+  /* Klavye Alanlari */
+  .panel {
+    flex: 1;
+    display: none;
+    padding: 10px;
+    gap: 10px;
+  }
+  .panel.show { display: flex; }
+
+  /* Oyun Modu */
+  .game-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1.2fr 0.7fr 1.2fr;
+    gap: 12px;
+  }
+  .zone {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .row {
+    display: flex;
+    gap: 8px;
+    flex: 1;
+  }
+  .key {
+    flex: 1;
+    background: #141824;
+    border: 2px solid #2b344d;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    font-weight: 800;
+    color: #f1f5f9;
+    position: relative;
+    transition: transform 0.04s;
+  }
+  .key.sub { font-size: 14px; color: #94a3b8; }
+  .key.wide { flex: 1.8; }
+  .key.space { flex: 2.5; }
+  .key.pressed {
+    transform: scale(0.94);
+    background: #00f0ff !important;
+    color: #05070d !important;
+    border-color: #ffffff !important;
+    box-shadow: 0 0 18px #00f0ff !important;
+  }
+
+  /* RGB Animasyonu */
+  @keyframes rgbGlow {
+    0%   { border-color: #00f0ff; box-shadow: inset 0 0 8px rgba(0,240,255,0.25); }
+    33%  { border-color: #a855f7; box-shadow: inset 0 0 8px rgba(168,85,247,0.25); }
+    66%  { border-color: #ff006e; box-shadow: inset 0 0 8px rgba(255,0,110,0.25); }
+    100% { border-color: #00f0ff; box-shadow: inset 0 0 8px rgba(0,240,255,0.25); }
+  }
+  body.rgb-on .key { animation: rgbGlow 4s linear infinite; }
+  body.rgb-on .topbar { animation: rgbGlow 4s linear infinite; }
+
+  /* Q Klavye Modu */
+  .qwerty-wrap {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .qwerty-wrap .key { font-size: 16px; border-radius: 8px; }
+
+  /* Bluetooth Modal */
+  .modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.82);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 99;
+  }
+  .modal.open { display: flex; }
+  .modal-box {
+    background: #151a28;
+    border: 2px solid #00f0ff;
+    border-radius: 14px;
+    width: 90%;
+    max-width: 440px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .dev-list {
+    max-height: 200px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .dev-item {
+    background: #1f273d;
+    padding: 10px 12px;
+    border-radius: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 14px;
+  }
+</style>
+</head>
+<body class="rgb-on">
+
+<div class="topbar">
+  <div id="statusBadge" class="status">Başlatılıyor...</div>
+  <div class="nav-btns">
+    <button class="btn active" id="tabGame" onclick="switchTab('game')">OYUN</button>
+    <button class="btn" id="tabQ" onclick="switchTab('qwerty')">KLAVYE</button>
+    <button class="btn" onclick="toggleRgb()">RGB</button>
+    <button class="btn bt" onclick="openBtModal()">TV BAĞLAN</button>
+  </div>
+</div>
+
+<!-- OYUN MODU -->
+<div id="panelGame" class="panel show">
+  <div class="game-grid">
+    <!-- Sol Taraf: WASD + Aksiyon -->
+    <div class="zone">
+      <div class="row">
+        <div class="key sub" data-code="41">ESC</div>
+        <div class="key" data-code="26">W</div>
+        <div class="key sub" data-code="8">E</div>
+      </div>
+      <div class="row">
+        <div class="key" data-code="4">A</div>
+        <div class="key" data-code="22">S</div>
+        <div class="key" data-code="7">D</div>
+      </div>
+      <div class="row">
+        <div class="key wide" data-mod="2">SHIFT</div>
+        <div class="key" data-mod="1">CTRL</div>
+        <div class="key sub" data-code="43">TAB</div>
+      </div>
+    </div>
+
+    <!-- Orta Taraf: Hizli Tuslar -->
+    <div class="zone">
+      <div class="row">
+        <div class="key sub" data-code="20">Q</div>
+        <div class="key sub" data-code="21">R</div>
+      </div>
+      <div class="row">
+        <div class="key sub" data-code="9">F</div>
+        <div class="key sub" data-code="6">C</div>
+      </div>
+      <div class="row">
+        <div class="key space" data-code="44">SPACE</div>
+      </div>
+    </div>
+
+    <!-- Sag Taraf: Yon Tuslari + Enter -->
+    <div class="zone">
+      <div class="row">
+        <div class="key sub" data-code="42">GERİ</div>
+        <div class="key" data-code="82">▲</div>
+        <div class="key sub" data-code="40">ENTER</div>
+      </div>
+      <div class="row">
+        <div class="key" data-code="80">◀</div>
+        <div class="key" data-code="81">▼</div>
+        <div class="key" data-code="79">▶</div>
+      </div>
+      <div class="row">
+        <div class="key sub" data-code="30">1</div>
+        <div class="key sub" data-code="31">2</div>
+        <div class="key sub" data-code="32">3</div>
+        <div class="key sub" data-code="33">4</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Q KLAVYE MODU -->
+<div id="panelQwerty" class="panel">
+  <div class="qwerty-wrap" id="qwertyContainer"></div>
+</div>
+
+<!-- BLUETOOTH BAGLANTI MODALI -->
+<div id="btModal" class="modal">
+  <div class="modal-box">
+    <h3 style="font-size:16px;">Android TV Bluetooth Bağlantısı</h3>
+    <p style="font-size:12px;color:#94a3b8;">
+      İlk kez bağlıyorsan önce <b>Görünür Yap</b> butonuna basıp TV'nin Bluetooth ayarlarından tableti eşleştir. Eşleşmiş TV'ye aşağıdan dokunarak bağlan.
+    </p>
+    <div style="display:flex;gap:8px;">
+      <button class="btn bt" style="flex:1;" onclick="makeDiscoverable()">GÖRÜNÜR YAP (EŞLEŞTİR)</button>
+      <button class="btn" onclick="refreshDevices()">YENİLE</button>
+    </div>
+    <div id="devList" class="dev-list"></div>
+    <button class="btn" onclick="closeBtModal()">KAPAT</button>
+  </div>
+</div>
+
+<script>
+  // Q Klavye Dizilimi (USB HID Kodlariyla)
+  const qRows = [
+    [['1',30],['2',31],['3',32],['4',33],['5',34],['6',35],['7',36],['8',37],['9',38],['0',39],['⌫',42,'wide']],
+    [['Q',20],['W',26],['E',8],['R',21],['T',23],['Y',28],['U',24],['I',12],['O',18],['P',19]],
+    [['A',4],['S',22],['D',7],['F',9],['G',10],['H',11],['J',13],['K',14],['L',15],['ENTER',40,'wide']],
+    [['SHIFT',0,'wide',2],['Z',29],['X',27],['C',6],['V',25],['B',5],['N',17],['M',16],['.',55]],
+    [['ESC',41],['SPACE',44,'space'],['◀',80],['▼',81],['▲',82],['▶',79]]
+  ];
+
+  const qWrap = document.getElementById('qwertyContainer');
+  qRows.forEach(r => {
+    const rowEl = document.createElement('div');
+    rowEl.className = 'row';
+    r.forEach(item => {
+      const k = document.createElement('div');
+      k.className = 'key' + (item[2] ? ' ' + item[2] : '');
+      k.textContent = item[0];
+      if (item[1]) k.dataset.code = item[1];
+      if (item[3]) k.dataset.mod = item[3];
+      rowEl.appendChild(k);
+    });
+    qWrap.appendChild(rowEl);
+  });
+
+  // Coklu Dokunmatik (Multi-Touch) Yonetimi
+  const activeTouches = new Map();
+
+  function triggerDown(el) {
+    const code = parseInt(el.dataset.code || '0', 10);
+    const mod = parseInt(el.dataset.mod || '0', 10);
+    el.classList.add('pressed');
+    if (window.AndroidHID) window.AndroidHID.keyDown(code, mod);
+  }
+
+  function triggerUp(el) {
+    const code = parseInt(el.dataset.code || '0', 10);
+    const mod = parseInt(el.dataset.mod || '0', 10);
+    el.classList.remove('pressed');
+    if (window.AndroidHID) window.AndroidHID.keyUp(code, mod);
+  }
+
+  document.addEventListener('touchstart', e => {
+    const key = e.target.closest('.key');
+    if (!key) return;
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      const el = document.elementFromPoint(t.clientX, t.clientY)?.closest('.key');
+      if (el) {
+        activeTouches.set(t.identifier, el);
+        triggerDown(el);
+      }
+    }
+  }, { passive: false });
+
+  function handleTouchEnd(e) {
+    for (const t of e.changedTouches) {
+      const el = activeTouches.get(t.identifier);
+      if (el) {
+        activeTouches.delete(t.identifier);
+        triggerUp(el);
+      }
+    }
+  }
+  document.addEventListener('touchend', handleTouchEnd, { passive: false });
+  document.addEventListener('touchcancel', handleTouchEnd, { passive: false });
+
+  function switchTab(tab) {
+    if (window.AndroidHID) window.AndroidHID.releaseAll();
+    document.getElementById('panelGame').classList.toggle('show', tab === 'game');
+    document.getElementById('panelQwerty').classList.toggle('show', tab === 'qwerty');
+    document.getElementById('tabGame').classList.toggle('active', tab === 'game');
+    document.getElementById('tabQ').classList.toggle('active', tab === 'qwerty');
+  }
+
+  function toggleRgb() {
+    document.body.classList.toggle('rgb-on');
+  }
+
+  function openBtModal() {
+    document.getElementById('btModal').classList.add('open');
+    refreshDevices();
+  }
+
+  function closeBtModal() {
+    document.getElementById('btModal').classList.remove('open');
+  }
+
+  function makeDiscoverable() {
+    if (window.AndroidHID) window.AndroidHID.makeDiscoverable();
+  }
+
+  function refreshDevices() {
+    const list = document.getElementById('devList');
+    list.innerHTML = '';
+    if (!window.AndroidHID) {
+      list.innerHTML = '<div style="font-size:12px;color:#94a3b8;">Android Bluetooth arayüzü bekleniyor...</div>';
+      return;
+    }
+    const devices = JSON.parse(window.AndroidHID.getPairedDevices() || '[]');
+    if (!devices.length) {
+      list.innerHTML = '<div style="font-size:12px;color:#94a3b8;">Eşleşmiş cihaz yok. Önce Görünür Yap butonuna basıp TV ile eşleştirin.</div>';
+      return;
+    }
+    devices.forEach(d => {
+      const item = document.createElement('div');
+      item.className = 'dev-item';
+      item.innerHTML = `<span>${d.name}</span><button class="btn bt">BAĞLAN</button>`;
+      item.querySelector('button').onclick = () => {
+        window.AndroidHID.connectDevice(d.address);
+        closeBtModal();
+      };
+      list.appendChild(item);
+    });
+  }
+
+  window.onHidStatus = function(text, connected) {
+    const b = document.getElementById('statusBadge');
+    b.textContent = text;
+    b.classList.toggle('ok', !!connected);
+  };
+</script>
+</body>
+</html>
